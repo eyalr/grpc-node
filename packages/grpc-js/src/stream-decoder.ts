@@ -23,8 +23,8 @@ enum ReadState {
 
 export class StreamDecoder {
   private readState: ReadState = ReadState.NO_DATA;
-  private readCompressFlag: Buffer = Buffer.alloc(1);
-  private readPartialSize: Buffer = Buffer.alloc(4);
+  private readCompressFlag!: Buffer;
+  private readPartialSize!: Buffer;
   private readSizeRemaining = 4;
   private readMessageSize = 0;
   private readPartialMessage: Buffer[] = [];
@@ -40,10 +40,27 @@ export class StreamDecoder {
     while (readHead < data.length) {
       switch (this.readState) {
         case ReadState.NO_DATA:
+          // Copy a complete frame directly, preserving independent buffers.
+          // Let the existing path handle fragmentation and length errors.
+          if (data.length - readHead >= 5) {
+            const size = data.readUInt32BE(readHead + 1);
+            const end = readHead + 5 + size;
+            if (
+              end <= data.length &&
+              (this.maxReadMessageLength === -1 ||
+                size <= this.maxReadMessageLength)
+            ) {
+              const frame = Buffer.allocUnsafe(5 + size);
+              data.copy(frame, 0, readHead, end);
+              result.push(frame);
+              readHead = end;
+              break;
+            }
+          }
           this.readCompressFlag = data.slice(readHead, readHead + 1);
           readHead += 1;
           this.readState = ReadState.READING_SIZE;
-          this.readPartialSize.fill(0);
+          this.readPartialSize ??= Buffer.alloc(4);
           this.readSizeRemaining = 4;
           this.readMessageSize = 0;
           this.readMessageRemaining = 0;

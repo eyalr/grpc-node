@@ -338,11 +338,17 @@ export class CompressionFilter extends BaseFilter implements Filter {
     };
   }
 
-  async receiveMessage(message: Promise<Buffer>) {
+  async receiveMessage(message: Buffer | Promise<Buffer>) {
     /* This filter is also special. The input message is framed and possibly
      * compressed, and the output message is deframed and uncompressed. So
      * this is another reason that this filter should be at the bottom of the
      * filter stack. */
+    // The transport supplies a complete frame directly when there are no
+    // preceding asynchronous filters. An uncompressed frame only needs
+    // its five-byte prefix removed.
+    if (Buffer.isBuffer(message) && message[0] === 0) {
+      return message.subarray(5);
+    }
     return this.receiveCompression.readMessage(await message);
   }
 }
