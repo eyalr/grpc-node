@@ -23,7 +23,7 @@ enum ReadState {
 
 export class StreamDecoder {
   private readState: ReadState = ReadState.NO_DATA;
-  private readCompressFlag: Buffer = Buffer.alloc(1);
+  private readonly readCompressFlag: Buffer = Buffer.alloc(1);
   private readPartialSize: Buffer = Buffer.alloc(4);
   private readSizeRemaining = 4;
   private readMessageSize = 0;
@@ -40,14 +40,13 @@ export class StreamDecoder {
     while (readHead < data.length) {
       switch (this.readState) {
         case ReadState.NO_DATA:
-          this.readCompressFlag = data.slice(readHead, readHead + 1);
+          this.readCompressFlag[0] = data[readHead];
           readHead += 1;
           this.readState = ReadState.READING_SIZE;
           this.readPartialSize.fill(0);
           this.readSizeRemaining = 4;
           this.readMessageSize = 0;
           this.readMessageRemaining = 0;
-          this.readPartialMessage = [];
           break;
         case ReadState.READING_SIZE:
           toRead = Math.min(data.length - readHead, this.readSizeRemaining);
@@ -96,6 +95,8 @@ export class StreamDecoder {
               this.readMessageSize + 5
             );
 
+            // Release input buffers while the stream waits for the next message.
+            this.readPartialMessage = [];
             this.readState = ReadState.NO_DATA;
             result.push(framedMessage);
           }
