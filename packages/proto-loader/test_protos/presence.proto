@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+message Presence {
+  message Child {
+    int32 count = 1;
+    optional int32 value = 2;
+  }
+  bool flag = 1;
+  string label = 2;
+  bytes data = 3;
+  repeated Child children = 4;
+  repeated float vector = 5;
+  oneof choice {
+    int32 number = 6;
+    string text = 7;
+  }
+}

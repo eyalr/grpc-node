@@ -73,7 +73,8 @@ declare module 'protobufjs' {
       descriptorSet:
         | descriptor.IFileDescriptorSet
         | Protobuf.Reader
-        | Uint8Array
+        | Uint8Array,
+      options?: {legacyFieldSemantics?: boolean}
     ): Root;
     fromJSON(json: Protobuf.INamespace, root?: Root): Root;
   }
@@ -378,6 +379,9 @@ function createPackageDefinition(
   root: Protobuf.Root,
   options: Options
 ): PackageDefinition {
+  if (root.legacyFieldSemantics !== true) {
+    throw new Error('proto-loader requires protobufjs with legacyFieldSemantics support');
+  }
   const def: PackageDefinition = {};
   root.resolveAll();
   const descriptorList: descriptor.IFileDescriptorProto[] = root.toDescriptor(
@@ -399,7 +403,8 @@ function createPackageDefinitionFromDescriptorSet(
   options = options || {};
 
   const root = (Protobuf.Root as Protobuf.RootConstructor).fromDescriptor(
-    decodedDescriptorSet
+    decodedDescriptorSet,
+    {legacyFieldSemantics: true}
   );
   root.resolveAll();
   return createPackageDefinition(root, options);
@@ -453,7 +458,10 @@ export function fromJSON(
   options?: Options
 ): PackageDefinition {
   options = options || {};
-  const loadedRoot = Protobuf.Root.fromJSON(json);
+  const loadedRoot = Protobuf.Root.fromJSON(
+    json,
+    new Protobuf.Root({legacyFieldSemantics: true})
+  );
   loadedRoot.resolveAll();
   return createPackageDefinition(loadedRoot, options!);
 }
@@ -476,6 +484,17 @@ export function loadFileDescriptorSetFromObject(
   descriptorSet: Parameters<typeof descriptor.FileDescriptorSet.fromObject>[0],
   options?: Options
 ): PackageDefinition {
+  // A message from another protobufjs installation fails the local
+  // instanceof check. Convert only its present fields, otherwise inherited
+  // defaults such as oneofIndex = 0 can put unrelated fields in a oneof.
+  if (
+    descriptorSet.$type?.fullName === '.google.protobuf.FileDescriptorSet' &&
+    descriptorSet.$type !== descriptor.FileDescriptorSet
+  ) {
+    descriptorSet = descriptor.FileDescriptorSet.toObject(
+      descriptorSet as DecodedDescriptorSet
+    );
+  }
   const decodedDescriptorSet = descriptor.FileDescriptorSet.fromObject(
     descriptorSet
   ) as DecodedDescriptorSet;

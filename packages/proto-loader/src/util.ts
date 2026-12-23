@@ -49,7 +49,7 @@ export async function loadProtosWithOptions(
   filename: string | string[],
   options?: Options
 ): Promise<Protobuf.Root> {
-  const root: Protobuf.Root = new Protobuf.Root();
+  const root: Protobuf.Root = new Protobuf.Root({legacyFieldSemantics: true});
   options = options || {};
   if (!!options.includeDirs) {
     if (!Array.isArray(options.includeDirs)) {
@@ -68,7 +68,7 @@ export function loadProtosWithOptionsSync(
   filename: string | string[],
   options?: Options
 ): Protobuf.Root {
-  const root: Protobuf.Root = new Protobuf.Root();
+  const root: Protobuf.Root = new Protobuf.Root({legacyFieldSemantics: true});
   options = options || {};
   if (!!options.includeDirs) {
     if (!Array.isArray(options.includeDirs)) {
